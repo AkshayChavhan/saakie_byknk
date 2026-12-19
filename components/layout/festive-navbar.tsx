@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useRef, useSyncExternalStore, type CSSProperties } from 'react'
 import Image from 'next/image'
+import { isChristmasSeason } from '@/lib/festive-season'
 import styles from './festive-navbar.module.css'
 
 // Worked out from the index, not Math.random(), so the server and the browser
@@ -19,12 +20,21 @@ const FLAKES = Array.from({ length: 28 }, (_, i) => ({
 // the sleigh carry on across navigations instead of jumping back to the right.
 let flightStart: CSSNumberish | null = null
 
+// The date does not change under an open page often enough to watch for.
+const subscribe = () => () => {}
+// Never on the server: a statically built page would freeze the answer at the
+// date it was built.
+const serverSnapshot = () => false
+
 /** Christmas scenery drawn behind the navbar: Santa's sleigh crossing right to
- *  left, falling snow, and a drift along the bottom edge. Purely decorative. */
+ *  left, falling snow, and a drift along the bottom edge. Purely decorative,
+ *  and only there from 20 to 27 December (lib/festive-season.ts). */
 export function FestiveNavbar() {
   const flightRef = useRef<HTMLDivElement>(null)
+  const inSeason = useSyncExternalStore(subscribe, isChristmasSeason, serverSnapshot)
 
   useEffect(() => {
+    if (!inSeason) return
     if (flightStart === null) {
       flightStart = document.timeline?.currentTime ?? null
       return
@@ -32,7 +42,9 @@ export function FestiveNavbar() {
     flightRef.current?.getAnimations?.().forEach((animation) => {
       animation.startTime = flightStart
     })
-  }, [])
+  }, [inSeason])
+
+  if (!inSeason) return null
 
   return (
     <div className={styles.scene} aria-hidden="true">
