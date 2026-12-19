@@ -13,8 +13,8 @@ module.exports = {
         // name so the display headings written with `font-serif` need no
         // edits; it now renders the same geometric sans, lighter and spaced
         // by the components that use it.
-        sans: ['var(--font-jost)', 'Jost', 'Futura', 'system-ui', 'sans-serif'],
-        serif: ['var(--font-jost)', 'Jost', 'Futura', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-jost-ext)', 'var(--font-jost)', 'Jost', 'Futura', 'system-ui', 'sans-serif'],
+        serif: ['var(--font-jost-ext)', 'var(--font-jost)', 'Jost', 'Futura', 'system-ui', 'sans-serif'],
       },
       colors: {
         primary: {

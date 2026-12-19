@@ -1,0 +1,113 @@
+.scene {
+  --sleigh-height: 44.8px;
+  /* The artwork is 254 × 144. */
+  --sleigh-width: calc(var(--sleigh-height) * 254 / 144);
+
+  /* The top bar only (its `h-16`), not the row of tabs under it on phones. */
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 4rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* As wide as the navbar, so translateX percentages mean "navbar widths". */
+.flight {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  left: 0;
+  height: var(--sleigh-height);
+  /* 9s crossing, then 5s before the next one. */
+  animation: flight 14s linear infinite;
+  will-change: transform;
+}
+
+.sleigh {
+  width: var(--sleigh-width);
+  max-width: none;
+  height: var(--sleigh-height);
+}
+
+/* The last stretch holds it off the left edge: the wait between flights. */
+@keyframes flight {
+  from {
+    transform: translateX(100%);
+  }
+  64.2857%,
+  to {
+    transform: translateX(calc(-1 * var(--sleigh-width)));
+  }
+}
+
+/* Wider screens have further to cover: 14s crossing, the same 5s wait. */
+@keyframes flight-wide {
+  from {
+    transform: translateX(100%);
+  }
+  73.6842%,
+  to {
+    transform: translateX(calc(-1 * var(--sleigh-width)));
+  }
+}
+
+@media (min-width: 1024px) {
+  .scene {
+    --sleigh-height: 48px;
+  }
+
+  .flight {
+    animation-name: flight-wide;
+    animation-duration: 19s;
+  }
+}
+
+/* Each flake is a full-height column with the dot at its head, so one
+   transform carries it from the top edge to the bottom. */
+.flake {
+  position: absolute;
+  top: 0;
+  width: var(--size);
+  height: 100%;
+  opacity: var(--alpha);
+  animation: fall linear infinite;
+}
+
+.flake::before {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--size));
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: #fff;
+}
+
+@keyframes fall {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(var(--drift), 100%, 0);
+  }
+}
+
+.drift {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 9px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='9'%3E%3Cpath d='M0 4C10 0 22 0 32 3S54 7 66 3S90 0 102 3S115 5 120 4V9H0Z' fill='%23fff'/%3E%3C/svg%3E")
+    repeat-x bottom left;
+}
+
+/* The snow drift stays; everything that moves goes. */
+@media (prefers-reduced-motion: reduce) {
+  .flight,
+  .flake {
+    display: none;
+  }
+}

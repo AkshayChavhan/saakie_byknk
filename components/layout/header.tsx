@@ -12,6 +12,7 @@ import { fetchApi } from '@/lib/api'
 import { CartIcon } from '@/components/cart'
 import { socialLinks } from '@/components/layout/social-links'
 import { SearchSuggest } from '@/components/layout/search-suggest'
+import { FestiveNavbar } from '@/components/layout/festive-navbar'
 
 /** A category as GET /api/categories/nav returns it, already pruned of
  *  anything whose subtree holds no active product. */
@@ -478,7 +479,10 @@ export function Header() {
         <p>Free shipping on orders above Rs. 2,999</p>
       </div> */}
       
-      <nav className="container mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="relative">
+      <FestiveNavbar />
+
+      <nav className="container relative mx-auto px-4 sm:px-6 lg:px-8 [text-shadow:0_1px_3px_rgb(0_0_0/0.9)]">
         <div className="flex items-center justify-between h-16">
           <div className="flex items-center flex-1 min-w-0">
             {/* Mobile: Animated hamburger menu button — always visible so the
@@ -503,7 +507,7 @@ export function Header() {
                 alt="Saakie by KNK"
                 width={150}
                 height={50}
-                className="w-full h-auto max-h-14 lg:max-h-12 object-contain object-left"
+                className="w-full h-auto max-h-14 lg:max-h-12 object-contain object-left mix-blend-screen"
                 priority
               />
             </Link>
@@ -642,6 +646,7 @@ export function Header() {
         )}
 
       </nav>
+      </div>
 
       {/* Mobile Menu Overlay & Sidebar */}
       {mobileMenuOpen && (
