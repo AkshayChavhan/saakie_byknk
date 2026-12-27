@@ -6,6 +6,7 @@ import { markLines } from '@/lib/server/watermark';
 import { validateBody, wishlistAddSchema } from '@/lib/server/validation';
 import { isUniqueViolation } from '@/lib/server/prisma-errors';
 import { wishlistInclude } from '@/lib/server/wishlist';
+import { withSaleLines } from '@/lib/server/sales';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,7 +29,9 @@ export async function GET() {
       });
     }
 
-    return NextResponse.json(markLines(wishlist));
+    return NextResponse.json(
+      markLines({ ...wishlist, items: await withSaleLines(wishlist.items ?? []) })
+    );
   } catch (error) {
     return apiError(error);
   }

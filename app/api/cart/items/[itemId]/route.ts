@@ -5,7 +5,7 @@ import { requireAuth } from '@/lib/server/auth';
 import { apiError } from '@/lib/server/errors';
 import { markLines } from '@/lib/server/watermark';
 import { cartQuantitySchema, validateBody } from '@/lib/server/validation';
-import { cartInclude } from '@/lib/server/cart';
+import { cartInclude, priceCart } from '@/lib/server/cart';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -49,10 +49,7 @@ export async function PATCH(
       include: cartInclude,
     });
 
-    const subtotal = updatedCart!.items.reduce((t, i) => t + i.price * i.quantity, 0);
-    const itemCount = updatedCart!.items.reduce((c, i) => c + i.quantity, 0);
-
-    return NextResponse.json(markLines({ ...updatedCart!, subtotal, itemCount }));
+    return NextResponse.json(markLines(await priceCart(updatedCart!)));
   } catch (error) {
     return apiError(error);
   }
@@ -84,11 +81,9 @@ export async function DELETE(
       where: { userId: r.id },
       include: cartInclude,
     });
-    const items = updatedCart?.items ?? [];
-    const subtotal = items.reduce((t, i) => t + i.price * i.quantity, 0);
-    const itemCount = items.reduce((c, i) => c + i.quantity, 0);
-
-    return NextResponse.json(markLines({ ...updatedCart, items, subtotal, itemCount }));
+    return NextResponse.json(
+      markLines(await priceCart({ ...updatedCart, items: updatedCart?.items ?? [] }))
+    );
   } catch (error) {
     return apiError(error);
   }

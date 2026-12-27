@@ -25,6 +25,7 @@ export async function GET(request: Request) {
         inStock: searchParams.get('inStock'),
         featured: searchParams.get('featured'),
         sale: searchParams.get('sale'),
+        offer: searchParams.get('offer'),
         colors: searchParams.get('colors'),
         page: parsePage(searchParams.get('page')),
         limit: parseLimit(searchParams.get('limit'), 12),

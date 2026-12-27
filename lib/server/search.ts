@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { watermarkImageUrl } from '@/lib/image-watermark';
 import { IMAGE_ORDER } from '@/lib/server/image-order';
 import { cached, TAG } from '@/lib/server/cache';
+import { applyOffers, getLiveOffers } from '@/lib/server/sales';
 
 /** Longest query the suggester looks at; anything past it is ignored. */
 export const MAX_QUERY_LENGTH = 60;
@@ -45,6 +46,7 @@ export function matchRank(text: string | null | undefined, query: string): numbe
 
 /** One saree as the search index keeps it: everything a suggestion shows or matches on. */
 interface IndexedProduct extends ProductSuggestion {
+  comparePrice: number | null;
   fabric: string | null;
   pattern: string | null;
 }
@@ -73,6 +75,7 @@ export const loadSearchIndex = cached(
           name: true,
           slug: true,
           price: true,
+          comparePrice: true,
           fabric: true,
           pattern: true,
           images: { select: { url: true }, take: 1, orderBy: IMAGE_ORDER },
@@ -93,6 +96,7 @@ export const loadSearchIndex = cached(
         name: p.name,
         slug: p.slug,
         price: p.price,
+        comparePrice: p.comparePrice,
         fabric: p.fabric,
         pattern: p.pattern,
         image: p.images[0]?.url ? watermarkImageUrl(p.images[0].url) : null,
@@ -117,7 +121,7 @@ export async function searchSuggestions(rawQuery: string): Promise<SearchSuggest
   const query = rawQuery.trim().slice(0, MAX_QUERY_LENGTH);
   if (!query) return { query, products: [], categories: [] };
 
-  const index = await loadSearchIndex();
+  const [index, offers] = await Promise.all([loadSearchIndex(), getLiveOffers()]);
 
   const productScore = (p: IndexedProduct) => {
     const byName = matchRank(p.name, query);
@@ -139,7 +143,7 @@ export async function searchSuggestions(rawQuery: string): Promise<SearchSuggest
         id: p.id,
         name: p.name,
         slug: p.slug,
-        price: p.price,
+        price: applyOffers(p, offers).price,
         image: p.image,
         category: p.category,
       })),

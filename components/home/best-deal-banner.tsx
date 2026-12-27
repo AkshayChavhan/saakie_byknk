@@ -5,12 +5,12 @@ import { formatPrice } from '@/lib/utils'
 import type { BestDeal } from '@/lib/server/storefront'
 
 interface BestDealBannerProps {
-  /** The biggest markdown in the shop (app/page.tsx); null hides the banner. */
+  /** The strongest live offer, else the biggest markdown; null hides the banner. */
   deal: BestDeal | null
 }
 
 /**
- * Full-width banner for the saree with the biggest discount. Its photo is
+ * Full-width banner for the top sale offer or the biggest discount. Its photo is
  * the background, under a dark wash that is strongest behind the text (the
  * left on wide screens, the bottom on phones) so the white text always reads.
  */
@@ -38,7 +38,7 @@ export function BestDealBanner({ deal }: BestDealBannerProps) {
           <div className="flex min-h-[18rem] max-w-xl flex-col justify-end gap-3 p-6 text-white sm:min-h-[22rem] sm:justify-center sm:p-10">
             <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium uppercase tracking-wider backdrop-blur-sm">
               <Tag size={14} aria-hidden="true" />
-              Biggest deal
+              {deal.offer ? deal.offer.name : 'Biggest deal'}
             </span>
             <h2 id="best-deal-heading" className="text-4xl font-bold leading-none sm:text-6xl">
               {deal.discount}% OFF
@@ -58,10 +58,10 @@ export function BestDealBanner({ deal }: BestDealBannerProps) {
               </Link>
               {deal.saleCount > 1 && (
                 <Link
-                  href="/products?sale=true"
+                  href={deal.offer ? `/products?offer=${deal.offer.id}` : '/products?sale=true'}
                   className="text-sm font-medium text-white/90 underline-offset-4 hover:underline"
                 >
-                  See all {deal.saleCount} sarees on sale
+                  See all {deal.saleCount} sarees {deal.offer ? 'in this offer' : 'on sale'}
                 </Link>
               )}
             </div>

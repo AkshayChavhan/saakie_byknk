@@ -5,7 +5,7 @@ import { requireAuth } from '@/lib/server/auth';
 import { apiError } from '@/lib/server/errors';
 import { markLines } from '@/lib/server/watermark';
 import { cartAddSchema, validateBody } from '@/lib/server/validation';
-import { cartInclude, cartTotals as totals } from '@/lib/server/cart';
+import { cartInclude, priceCart } from '@/lib/server/cart';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,7 +27,7 @@ export async function GET() {
       });
     }
 
-    return NextResponse.json(markLines({ ...cart, ...totals(cart) }));
+    return NextResponse.json(markLines(await priceCart(cart)));
   } catch (error) {
     return apiError(error);
   }
@@ -119,7 +119,7 @@ export async function POST(request: Request) {
       include: cartInclude,
     });
 
-    return NextResponse.json(markLines({ ...updatedCart!, ...totals(updatedCart!) }));
+    return NextResponse.json(markLines(await priceCart(updatedCart!)));
   } catch (error) {
     return apiError(error);
   }

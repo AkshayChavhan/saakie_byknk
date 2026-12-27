@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import prisma from '@/lib/prisma';
 import { IMAGE_ORDER } from '@/lib/server/image-order';
+import { applyOffers, getLiveOffers } from '@/lib/server/sales';
 
 /**
  * Server-side data fetchers for generateMetadata + JSON-LD on the product and
@@ -29,6 +30,7 @@ export const getProductSeo = cache(async (slug: string): Promise<ProductSeo | nu
   const product = await prisma.product.findFirst({
     where: { slug, isActive: true },
     select: {
+      id: true,
       name: true,
       slug: true,
       description: true,
@@ -45,6 +47,7 @@ export const getProductSeo = cache(async (slug: string): Promise<ProductSeo | nu
 
   if (!product) return null;
 
+  const priced = applyOffers(product, await getLiveOffers());
   const reviewCount = product._count.reviews;
   const ratingValue = reviewCount > 0 ? Number(product.rating.toFixed(1)) : null;
 
@@ -52,8 +55,8 @@ export const getProductSeo = cache(async (slug: string): Promise<ProductSeo | nu
     name: product.name,
     slug: product.slug,
     description: product.description,
-    price: product.price,
-    comparePrice: product.comparePrice,
+    price: priced.price,
+    comparePrice: priced.comparePrice,
     brand: product.brand,
     stock: product.stock,
     image: product.images[0]?.url ?? null,

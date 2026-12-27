@@ -60,6 +60,11 @@ vi.mock('@/auth', () => ({
 process.env.DATABASE_URL = 'mongodb://localhost:27017/test'
 process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000'
 
+// No sale offers unless a test asks for them (tests/lib/sales.test.ts)
+vi.mock('@/lib/server/sale-store', () => ({
+  loadOpenSaleOffers: vi.fn(() => Promise.resolve([])),
+}))
+
 // Global fetch mock
 global.fetch = vi.fn()
 

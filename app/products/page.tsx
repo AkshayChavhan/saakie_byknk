@@ -84,6 +84,8 @@ function ProductsContent() {
   const [maxPrice, setMaxPrice] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const [saleOnly, setSaleOnly] = useState(false)
+  // Set by the home banner's link: one sale offer's sarees.
+  const [offerId, setOfferId] = useState('')
   const [initialized, setInitialized] = useState(false)
   // Typed filters fire one request per pause in typing, not per keystroke.
   const debouncedSearch = useDebouncedValue(searchQuery, 300)
@@ -126,6 +128,7 @@ function ProductsContent() {
     // Assigned unconditionally so navigating from Sale back to All Products
     // clears the filter — the other params intentionally persist.
     setSaleOnly(sale === 'true')
+    setOfferId(searchParams.get('offer') ?? '')
 
     setInitialized(true)
   }, [searchParams])
@@ -164,6 +167,7 @@ function ProductsContent() {
       if (debouncedMinPrice) params.append('minPrice', debouncedMinPrice)
       if (debouncedMaxPrice) params.append('maxPrice', debouncedMaxPrice)
       if (saleOnly) params.append('sale', 'true')
+      if (offerId) params.append('offer', offerId)
 
       const response = await fetchApi(`/api/products?${params}`, { signal })
 
@@ -182,7 +186,7 @@ function ProductsContent() {
     } finally {
       if (!signal.aborted) setLoading(false)
     }
-  }, [currentPage, sortBy, debouncedSearch, selectedCategory, debouncedMinPrice, debouncedMaxPrice, saleOnly])
+  }, [currentPage, sortBy, debouncedSearch, selectedCategory, debouncedMinPrice, debouncedMaxPrice, saleOnly, offerId])
 
   useEffect(() => {
     fetchCategories()

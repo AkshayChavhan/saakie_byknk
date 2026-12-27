@@ -2,6 +2,7 @@ import 'server-only';
 import prisma from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { markLines } from '@/lib/server/watermark';
+import { withSaleLines } from '@/lib/server/sales';
 
 /**
  * The cart as the storefront renders it. A `select` rather than `include`:
@@ -43,6 +44,18 @@ export function cartTotals(cart: { items: { price: number; quantity: number }[] 
 }
 
 /**
+ * A cart as the storefront shows it: every line at the price checkout will
+ * charge today (the price stored when it was added may be older), with totals.
+ */
+export async function priceCart<
+  L extends { price: number; quantity: number; product: { id: string; price: number; comparePrice?: number | null } },
+  C extends { items: L[] },
+>(cart: C) {
+  const priced = { ...cart, items: await withSaleLines(cart.items) };
+  return { ...priced, ...cartTotals(priced) };
+}
+
+/**
  * Number of units in a user's cart, for the header badge. One aggregate
  * instead of loading every line with its product.
  */
@@ -63,5 +76,5 @@ export async function loadCart(userId: string) {
   const cart =
     (await prisma.cart.findUnique({ where: { userId }, include: cartInclude })) ??
     (await prisma.cart.create({ data: { userId }, include: cartInclude }));
-  return markLines({ ...cart, ...cartTotals(cart) });
+  return markLines(await priceCart(cart));
 }

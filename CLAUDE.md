@@ -302,6 +302,13 @@ PENDING → PAID → FAILED/REFUNDED/CANCELLED
 - **Restocking**: settlement never earmarks stock for pre-bookings. When admin raises the stock of a saree that has open pre-booked orders, those new pieces can be bought by anyone, so keep pieces made for pre-bookings out of the stock count.
 - Delivery window and popover copy live in `lib/prebook.ts`.
 
+## Sale Offers
+
+- `/admin/sales`: dated percentage-off offers (`SaleOffer`) on hand-picked sarees. Stored prices are never rewritten; discounts never add up.
+- Every read of a product price goes through `lib/server/sales.ts` (`withSalePrices` / `withSaleLines` / `applyOffers`), after its cache. Pricing rules are in `lib/sale.ts`.
+- The strongest live offer takes the home banner.
+- Full details: `docs/SALES.md`
+
 ## Performance Conventions
 
 - Reads that rarely change (categories, nav tree, hero slides, banners, featured products, settings) go through `cached()` in `lib/server/cache.ts` with a tag; the admin write that changes them calls `invalidate(TAG.x)`. Never add a time-only `revalidate` for admin-managed data.

@@ -2,6 +2,7 @@ import 'server-only';
 import prisma from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { markLines } from '@/lib/server/watermark';
+import { withSaleLines } from '@/lib/server/sales';
 
 /**
  * A `select`, not `include`: the wishlist page needs a card's worth of each
@@ -41,5 +42,5 @@ export async function loadWishlistItems(userId: string) {
     where: { userId },
     include: wishlistInclude,
   });
-  return markLines({ items: wishlist?.items ?? [] }).items;
+  return markLines({ items: await withSaleLines(wishlist?.items ?? []) }).items;
 }

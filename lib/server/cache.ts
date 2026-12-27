@@ -21,6 +21,7 @@ export const TAG = {
   heroSlides: 'hero-slides',
   promos: 'promotional-banners',
   settings: 'settings',
+  sales: 'sale-offers',
 } as const;
 
 export type CacheTag = (typeof TAG)[keyof typeof TAG];
