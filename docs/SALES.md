@@ -12,6 +12,8 @@ Several offers can run at once.
   price under the strongest live offer that includes it.
 - Stored prices are never changed. An offer starts and ends by itself.
 - Sarees added after an offer was made are not in it until ticked.
+- Sold-out sarees are not listed for selection. One that sells out after being
+  ticked stays in the offer.
 
 ## Where it applies
 

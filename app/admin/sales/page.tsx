@@ -32,6 +32,7 @@ interface Saree {
   price: number
   comparePrice: number | null
   isActive: boolean
+  stock: number
   category: string | null
   image: string | null
 }
@@ -175,13 +176,17 @@ export default function SaleOffersPage() {
     )
   }
 
+  // Sold-out sarees are not offered for selection. One already in an offer
+  // stays in it when the offer is saved.
+  const pickable = useMemo(() => sarees.filter((s) => s.stock > 0), [sarees])
+
   const categories = useMemo(
-    () => Array.from(new Set(sarees.flatMap((s) => s.category ?? []))).sort(),
-    [sarees]
+    () => Array.from(new Set(pickable.flatMap((s) => s.category ?? []))).sort(),
+    [pickable]
   )
 
-  // The list is the whole catalogue, already loaded, so it is filtered here.
-  const shown = sarees.filter(
+  // The list is already loaded, so it is filtered here.
+  const shown = pickable.filter(
     (s) =>
       s.name.toLowerCase().includes(search.trim().toLowerCase()) &&
       (!category || s.category === category)
@@ -190,9 +195,10 @@ export default function SaleOffersPage() {
   const percent = Number(form?.percent)
   const validPercent = Number.isInteger(percent) && percent >= MIN_SALE_PERCENT && percent <= MAX_SALE_PERCENT
   const unchanged = form && validPercent
-    ? sarees.filter((s) => form.selected.has(s.id) && offerPrice(s, percent) == null).length
+    ? pickable.filter((s) => form.selected.has(s.id) && offerPrice(s, percent) == null).length
     : 0
-  const selectedCount = form ? sarees.filter((s) => form.selected.has(s.id)).length : 0
+  const selectedCount = form ? pickable.filter((s) => form.selected.has(s.id)).length : 0
+  const hiddenSelected = form ? sarees.filter((s) => s.stock <= 0 && form.selected.has(s.id)).length : 0
   const allShown = !!form && shown.length > 0 && shown.every((s) => form.selected.has(s.id))
 
   const toggle = (ids: string[], on: boolean) => {
@@ -379,6 +385,12 @@ export default function SaleOffersPage() {
                 </span>
               </div>
 
+              {hiddenSelected > 0 && (
+                <p className="mt-1 text-xs text-gray-500">
+                  Also in this offer: {hiddenSelected} sold-out {hiddenSelected === 1 ? 'saree' : 'sarees'}, not listed.
+                </p>
+              )}
+
               <ul className="mt-2 max-h-[28rem] divide-y overflow-y-auto rounded-lg border">
                 {shown.map((saree) => {
                   const original = originalPrice(saree)
@@ -421,7 +433,7 @@ export default function SaleOffersPage() {
               <button type="button" onClick={() => setForm(null)} className="rounded-lg border px-4 py-2 text-gray-700 hover:bg-gray-50">
                 Cancel
               </button>
-              <button type="submit" disabled={saving || selectedCount === 0} className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:opacity-60">
+              <button type="submit" disabled={saving || selectedCount + hiddenSelected === 0} className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:opacity-60">
                 {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                 {form.id ? 'Save changes' : 'Create offer'}
               </button>
