@@ -262,6 +262,24 @@ model StoreSettings {
   @@map("store_settings")
 }
 
+// A dated percentage-off offer on a hand-picked list of sarees (/admin/sales).
+// Product prices are never rewritten: lib/sale.ts works out the offer price
+// while the offer is live.
+model SaleOffer {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  name       String
+  percent    Int
+  // First and last instant of the offer (whole days in India time).
+  startsAt   DateTime
+  endsAt     DateTime
+  productIds String[] @db.ObjectId
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([endsAt])
+  @@map("sale_offers")
+}
+
 // One row per backup run, for the admin Backups page. The authoritative
 // record lives in the BACKUP database's `_backup_runs` manifest — if this
 // database is the one that got lost, that manifest is what tells you which

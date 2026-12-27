@@ -2,6 +2,7 @@ import 'server-only';
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import type { RecommendedProduct } from '@/types/chat';
+import { applyOffers, getLiveOffers } from '@/lib/server/sales';
 
 /**
  * Shared keyword search primitive for the Fashion Assistant.
@@ -163,26 +164,44 @@ export async function keywordSearchProducts(
   filters: KeywordSearchFilters,
   limit: number
 ): Promise<{ rows: KeywordProductRow[]; totalFound: number }> {
-  const where = await buildProductWhere(filters);
+  const offers = await getLiveOffers();
+  const { minPrice, maxPrice } = filters;
+  // While an offer runs, the stored price is not what a shopper pays, so the
+  // price range is applied here, after pricing, instead of in the query.
+  const priceHere = offers.length > 0 && (minPrice !== undefined || maxPrice !== undefined);
+  const where = await buildProductWhere(
+    priceHere ? { ...filters, minPrice: undefined, maxPrice: undefined } : filters
+  );
 
-  const [rows, totalFound] = await Promise.all([
+  const [found, count] = await Promise.all([
     prisma.product.findMany({
       where,
-      take: limit,
+      take: priceHere ? undefined : limit,
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
         name: true,
         slug: true,
         price: true,
+        comparePrice: true,
         description: true,
         shortDescription: true,
         images: { select: { url: true }, take: 1, orderBy: { order: 'asc' } },
         category: { select: { name: true } },
       },
     }),
-    prisma.product.count({ where }),
+    priceHere ? 0 : prisma.product.count({ where }),
   ]);
 
-  return { rows: rows.map(toRow), totalFound };
+  let rows = found.map((p) => applyOffers(p, offers));
+  if (priceHere) {
+    rows = rows.filter(
+      (p) => p.price >= (minPrice ?? 0) && p.price <= (maxPrice ?? Number.MAX_SAFE_INTEGER)
+    );
+  }
+
+  return {
+    rows: rows.slice(0, limit).map(toRow),
+    totalFound: priceHere ? rows.length : count,
+  };
 }

@@ -4,6 +4,7 @@ import { apiError } from '@/lib/server/errors';
 import { watermarkImageUrl } from '@/lib/image-watermark';
 import { getSubtreeProductCounts } from '@/lib/server/category-counts';
 import { IMAGE_ORDER } from '@/lib/server/image-order';
+import { withSalePrices } from '@/lib/server/sales';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -68,7 +69,7 @@ export async function GET(
       // sub-categories, so a direct count reads 0 for categories that are far
       // from empty. Named to match what the storefront reads.
       productCount: subtreeCounts.get(category.id) ?? 0,
-      products: category.products.map((product) => ({
+      products: (await withSalePrices(category.products)).map((product) => ({
         ...product,
         images: product.images.map((image) => ({
           ...image,

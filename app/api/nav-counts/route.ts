@@ -1,9 +1,27 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { apiError } from '@/lib/server/errors';
+import { applyOffers, getLiveOffers } from '@/lib/server/sales';
 
 export const runtime = 'nodejs';
 export const revalidate = 60;
+
+async function countOnSale(): Promise<number> {
+  const offers = await getLiveOffers();
+  if (!offers.length) {
+    return prisma.product.count({
+      where: { isActive: true, comparePrice: { gt: prisma.product.fields.price } },
+    });
+  }
+  // A live offer marks sarees down without touching their stored prices.
+  const products = await prisma.product.findMany({
+    where: { isActive: true },
+    select: { id: true, price: true, comparePrice: true },
+  });
+  return products
+    .map((p) => applyOffers(p, offers))
+    .filter((p) => p.comparePrice != null && p.comparePrice > p.price).length;
+}
 
 /**
  * Existence counts for the site chrome: how many products are genuinely on
@@ -19,12 +37,7 @@ export const revalidate = 60;
 export async function GET() {
   try {
     const [sale, blog] = await Promise.all([
-      prisma.product.count({
-        where: {
-          isActive: true,
-          comparePrice: { gt: prisma.product.fields.price },
-        },
-      }),
+      countOnSale(),
       prisma.blogPost.count({ where: { isPublished: true } }),
     ]);
 

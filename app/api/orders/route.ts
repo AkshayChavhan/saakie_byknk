@@ -6,6 +6,7 @@ import { apiError } from '@/lib/server/errors';
 import { markLines } from '@/lib/server/watermark';
 import { getStoreSettings } from '@/lib/server/settings';
 import { calculateShipping } from '@/lib/shipping';
+import { withSaleLines } from '@/lib/server/sales';
 import { IMAGE_ORDER } from '@/lib/server/image-order';
 
 export const runtime = 'nodejs';
@@ -60,14 +61,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Cart is empty' }, { status: 400 });
     }
 
-    const subtotal = cart.items.reduce(
+    // Charged at today's price, live sale offers included (lib/sale.ts).
+    const lines = await withSaleLines(cart.items);
+    const subtotal = lines.reduce(
       (total, item) => total + item.product.price * item.quantity,
       0
     );
     const tax = 0;
     // Shipping is an admin switch (/admin/settings): off ⇒ free for everyone.
     const settings = await getStoreSettings();
-    const itemCount = cart.items.reduce((n, item) => n + item.quantity, 0);
+    const itemCount = lines.reduce((n, item) => n + item.quantity, 0);
     const shipping = calculateShipping(subtotal, itemCount, settings);
     const total = subtotal + tax + shipping;
 
@@ -88,7 +91,7 @@ export async function POST(request: Request) {
         billingAddressId: billingAddressId || shippingAddressId,
         paymentMethod: 'PREPAID',
         items: {
-          create: cart.items.map((item) => ({
+          create: lines.map((item) => ({
             productId: item.productId,
             quantity: item.quantity,
             price: item.product.price,

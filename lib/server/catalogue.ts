@@ -4,6 +4,7 @@ import { watermarkImageUrl } from '@/lib/image-watermark';
 import { IMAGE_ORDER } from '@/lib/server/image-order';
 import { cached, TAG } from '@/lib/server/cache';
 import { getCategoryScopeIds } from '@/lib/server/category-counts';
+import { applyOffers, getLiveOffers } from '@/lib/server/sales';
 
 /** One active product with every field the listing filters, sorts or shows. */
 export interface CatalogueProduct {
@@ -112,6 +113,8 @@ export interface ListingQuery {
   inStock?: string | null;
   featured?: string | null;
   sale?: string | null;
+  /** A live sale offer's id: only the sarees it lowers. */
+  offer?: string | null;
   /** Comma-separated hex codes, e.g. "#FF0000,#00FF00". */
   colors?: string | null;
   page: number;
@@ -146,8 +149,19 @@ const SORTS: Record<string, (a: CatalogueProduct, b: CatalogueProduct) => number
  *     equal to it.
  */
 export async function listCatalogue(query: ListingQuery, now = Date.now()) {
-  const { products, categorySlugs } = await loadCatalogue();
-  let rows = products;
+  const [{ products, categorySlugs }, offers] = await Promise.all([
+    loadCatalogue(),
+    getLiveOffers(now),
+  ]);
+  // Priced before filtering, so the price range, the sorts and the sale filter
+  // all work on what the shopper would pay.
+  let rows = offers.length ? products.map((p) => applyOffers(p, offers)) : products;
+
+  if (query.offer) {
+    const offer = offers.find((o) => o.id === query.offer);
+    const own = new Map(products.map((p) => [p.id, p.price]));
+    rows = rows.filter((p) => offer?.productIds.includes(p.id) && p.price < own.get(p.id)!);
+  }
 
   if (query.category) {
     const categoryId = new Map(categorySlugs).get(query.category);

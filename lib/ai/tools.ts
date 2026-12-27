@@ -1,6 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
+import { applyOffers, getLiveOffers } from '@/lib/server/sales';
 import {
   keywordSearchProducts,
   rowToRecommendedProduct,
@@ -171,11 +172,13 @@ async function getProductDetails(rawInput: unknown) {
     return { found: false as const, summary: `No active product with slug "${input.slug}".` };
   }
 
+  const priced = applyOffers(p, await getLiveOffers());
+
   const card: RecommendedProduct = {
     id: p.id,
     name: p.name,
     slug: p.slug,
-    price: p.price,
+    price: priced.price,
     image: p.images[0]?.url ?? PLACEHOLDER_IMAGE,
     category: p.category?.name ?? '',
   };
@@ -184,7 +187,7 @@ async function getProductDetails(rawInput: unknown) {
     found: true as const,
     product: {
       ...card,
-      comparePrice: p.comparePrice,
+      comparePrice: priced.comparePrice,
       description: p.shortDescription ?? p.description,
       material: p.material,
       pattern: p.pattern,

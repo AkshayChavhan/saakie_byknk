@@ -8,6 +8,7 @@ import { apiError } from '@/lib/server/errors';
 import { storedPaymentMethod } from '@/lib/payment';
 import { getStoreSettings } from '@/lib/server/settings';
 import { calculateShipping } from '@/lib/shipping';
+import { withSaleLines } from '@/lib/server/sales';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -94,7 +95,9 @@ export async function POST(request: Request) {
     const gatewayIssue = gatewayError(gateway);
     if (gatewayIssue) return gatewayIssue;
 
-    const subtotal = cart.items.reduce(
+    // Charged at today's price, live sale offers included (lib/sale.ts).
+    const lines = await withSaleLines(cart.items);
+    const subtotal = lines.reduce(
       (total, item) => total + item.product.price * item.quantity,
       0
     );
@@ -102,7 +105,7 @@ export async function POST(request: Request) {
     // Shipping is an admin switch (/admin/settings): off ⇒ free for everyone.
     // This is the amount actually charged, so it is always recomputed here
     // rather than trusted from the client.
-    const itemCount = cart.items.reduce((n, item) => n + item.quantity, 0);
+    const itemCount = lines.reduce((n, item) => n + item.quantity, 0);
     const shipping = calculateShipping(subtotal, itemCount, settings);
     const total = subtotal + tax + shipping;
 
@@ -126,7 +129,7 @@ export async function POST(request: Request) {
         status: 'PENDING',
         paymentStatus: 'PENDING',
         items: {
-          create: cart.items.map((item) => ({
+          create: lines.map((item) => ({
             productId: item.productId,
             quantity: item.quantity,
             price: item.product.price,

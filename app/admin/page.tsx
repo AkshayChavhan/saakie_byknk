@@ -30,6 +30,7 @@ import {
   Settings,
   DatabaseBackup,
   BarChart3,
+  Percent,
 } from 'lucide-react'
 import { useToast } from '@/components/ui/toast'
 import { fetchApi } from '@/lib/api'
@@ -216,6 +217,7 @@ export default function AdminDashboard() {
     { name: 'Manage Orders', href: '/admin/orders', icon: ShoppingBag },
     { name: 'Manage Categories', href: '/admin/categories', icon: Calendar },
     { name: 'Manage Reviews', href: '/admin/reviews', icon: MessageSquare },
+    { name: 'Sale Offers', href: '/admin/sales', icon: Percent },
     { name: 'Hero Slides', href: '/admin/hero-slides', icon: Images },
     { name: 'Promotional Banners', href: '/admin/promotional-banners', icon: Megaphone },
     { name: 'Manage Blog', href: '/admin/blog', icon: BookOpen },

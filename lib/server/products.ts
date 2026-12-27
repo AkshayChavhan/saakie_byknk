@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { watermarkImageUrl } from '@/lib/image-watermark';
 import { IMAGE_ORDER } from '@/lib/server/image-order';
 import { cached, TAG } from '@/lib/server/cache';
+import { applyOffers, getLiveOffers } from '@/lib/server/sales';
 
 /** `T` after a JSON round trip: dates become ISO strings, the rest is unchanged. */
 type Jsonified<T> = T extends Date
@@ -118,6 +119,13 @@ const loadProductDetailCached = cached(queryProductDetail, 'product-detail', {
  * Wrapped in React `cache()` as well, so `generateMetadata`, the JSON-LD block
  * and the page body share one lookup per request.
  */
-export const loadProductDetail = cache((slug: string) => loadProductDetailCached(slug));
+export const loadProductDetail = cache(async (slug: string) => {
+  const [product, offers] = await Promise.all([loadProductDetailCached(slug), getLiveOffers()]);
+  if (!product || !offers.length) return product;
+  return {
+    ...applyOffers(product, offers),
+    relatedProducts: product.relatedProducts.map((p) => applyOffers(p, offers)),
+  };
+});
 
 export type ProductDetailPayload = NonNullable<Awaited<ReturnType<typeof loadProductDetail>>>;

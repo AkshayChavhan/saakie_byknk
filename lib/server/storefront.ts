@@ -10,6 +10,7 @@ import {
 } from '@/lib/hero-slide-device';
 import { markProduct } from '@/lib/server/watermark';
 import { IMAGE_ORDER } from '@/lib/server/image-order';
+import { applyOffers, getLiveOffers, withSalePrices } from '@/lib/server/sales';
 
 /**
  * The storefront's shared reads: everything the home page shows, in the shape
@@ -58,7 +59,7 @@ export interface HeroSlide {
  * no watermark. The product-derived fallback slides are product photos, so
  * they keep the watermark like every other product image (docs/WATERMARK.md).
  */
-export const loadHeroSlides = cached(
+const loadHeroSlideRows = cached(
   async () => {
     const heroSlides = await prisma.heroSlide.findMany({
       where: { isActive: true },
@@ -70,6 +71,23 @@ export const loadHeroSlides = cached(
   'hero-slides',
   { tags: [TAG.heroSlides, TAG.products] }
 );
+
+/**
+ * Product-derived slides carry a price and a discount badge, so they follow the
+ * live offers; admin artwork has neither and is returned as it is.
+ */
+export async function loadHeroSlides(): Promise<RawHeroSlide[]> {
+  const [rows, offers] = await Promise.all([loadHeroSlideRows(), getLiveOffers()]);
+  if (!offers.length) return rows;
+  return rows.map((row) => {
+    if (!row.product) return row;
+    const priced = applyOffers({ ...row.product, id: row.id }, offers);
+    if (priced.price === row.product.price) return row;
+    const { id: _id, ...product } = priced;
+    const discount = Math.round(((product.comparePrice! - product.price) / product.comparePrice!) * 100);
+    return { ...row, product, discount, type: 'sale', badge: `${discount}% OFF` };
+  });
+}
 
 export interface RawHeroSlide {
   id: string;
@@ -367,7 +385,7 @@ function toProductCard(product: ProductCardRow): FeaturedProduct {
   };
 }
 
-export const loadFeaturedProducts = cached(
+const loadFeaturedRows = cached(
   async (): Promise<FeaturedProduct[]> => {
     const products = await prisma.product.findMany({
       where: { isActive: true, isFeatured: true },
@@ -380,6 +398,8 @@ export const loadFeaturedProducts = cached(
   'featured-products',
   { tags: [TAG.products] }
 );
+
+export const loadFeaturedProducts = async () => withSalePrices(await loadFeaturedRows());
 
 // ---------------------------------------------------------------------------
 // New arrivals
@@ -401,7 +421,7 @@ export function newArrivalCutoff(now: Date = new Date()): Date {
  * product linger past day 14; the default 5-minute revalidate in `cached()`
  * re-evaluates the cutoff often enough that the drift is never visible.
  */
-export const loadNewArrivals = cached(
+const loadNewArrivalRows = cached(
   async (): Promise<FeaturedProduct[]> => {
     const products = await prisma.product.findMany({
       where: { isActive: true, createdAt: { gte: newArrivalCutoff() } },
@@ -414,6 +434,8 @@ export const loadNewArrivals = cached(
   'new-arrivals',
   { tags: [TAG.products] }
 );
+
+export const loadNewArrivals = async () => withSalePrices(await loadNewArrivalRows());
 
 // ---------------------------------------------------------------------------
 // Category shelves
@@ -435,7 +457,7 @@ export const CATEGORY_SHELF_SIZE = 8;
  * stock hangs off them). Categories with nothing to show are left out, so
  * the home page never renders an empty heading.
  */
-export const loadCategoryShelves = cached(
+const loadCategoryShelfRows = cached(
   async (): Promise<CategoryShelfData[]> => {
     const categories = await prisma.category.findMany({
       where: { isActive: true, parentId: null },
@@ -460,6 +482,13 @@ export const loadCategoryShelves = cached(
   'category-shelves',
   { tags: [TAG.categories, TAG.products] }
 );
+
+export async function loadCategoryShelves(): Promise<CategoryShelfData[]> {
+  const shelves = await loadCategoryShelfRows();
+  return Promise.all(
+    shelves.map(async (shelf) => ({ ...shelf, products: await withSalePrices(shelf.products) }))
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Promotional banners and highlight cards
@@ -519,6 +548,8 @@ export interface BestDeal {
   category: string | null;
   /** How many products are on sale right now, for the "see all" link. */
   saleCount: number;
+  /** Set when a sale offer holds the banner; "see all" then lists its sarees. */
+  offer: { id: string; name: string } | null;
 }
 
 /**
@@ -527,7 +558,7 @@ export interface BestDeal {
  * catalogue is small), then the winner is loaded with its first photo. The
  * newest product wins a tie. Null when nothing is on sale; the banner hides.
  */
-export const loadBestDeal = cached(
+const loadBiggestMarkdown = cached(
   async (): Promise<BestDeal | null> => {
     const onSale = await prisma.product.findMany({
       where: { isActive: true, comparePrice: { gt: prisma.product.fields.price } },
@@ -567,8 +598,53 @@ export const loadBestDeal = cached(
       image: photo ? watermarkImageUrl(photo) : null,
       category: product.category?.name ?? null,
       saleCount: onSale.length,
+      offer: null,
     };
   },
   'best-deal',
   { tags: [TAG.products] }
 );
+
+/**
+ * The banner under the hero. A live sale offer takes it, the highest
+ * percentage first, showing the newest saree that offer lowers; an offer that
+ * lowers nothing is passed over. With no such offer it is the biggest markdown
+ * in the shop.
+ */
+export async function loadBestDeal(): Promise<BestDeal | null> {
+  const offers = await getLiveOffers();
+
+  for (const offer of offers) {
+    const products = await prisma.product.findMany({
+      where: { isActive: true, id: { in: offer.productIds } },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        price: true,
+        comparePrice: true,
+        images: { select: { url: true }, take: 1, orderBy: IMAGE_ORDER },
+        category: { select: { name: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    const lowered = products.filter((p) => applyOffers(p, offers).price < p.price);
+    if (!lowered.length) continue;
+
+    const product = applyOffers(lowered[0], offers);
+    const photo = product.images[0]?.url;
+    return {
+      name: product.name,
+      slug: product.slug,
+      price: product.price,
+      comparePrice: product.comparePrice!,
+      discount: offer.percent,
+      image: photo ? watermarkImageUrl(photo) : null,
+      category: product.category?.name ?? null,
+      saleCount: lowered.length,
+      offer: { id: offer.id, name: offer.name },
+    };
+  }
+
+  return loadBiggestMarkdown();
+}
