@@ -28,6 +28,7 @@ export async function GET() {
           price: true,
           comparePrice: true,
           isActive: true,
+          stock: true,
           images: { select: { url: true }, take: 1, orderBy: IMAGE_ORDER },
           category: { select: { name: true } },
         },

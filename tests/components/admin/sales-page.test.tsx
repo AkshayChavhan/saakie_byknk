@@ -11,6 +11,7 @@ const saree = (id: string, name: string, price: number, comparePrice: number | n
   price,
   comparePrice,
   isActive: true,
+  stock: 1,
   category: 'Silk',
   image: null,
 })
@@ -20,7 +21,7 @@ const reply = (body: unknown) => Promise.resolve(new Response(JSON.stringify(bod
 describe('Sale offers page', () => {
   beforeEach(() => {
     vi.mocked(global.fetch).mockImplementation(() =>
-      reply({ offers: [], products: [saree('a', 'Plain Saree', 1000), saree('b', 'Marked Saree', 650, 1000)] })
+      reply({ offers: [], products: [saree('a', 'Plain Saree', 1000), saree('b', 'Marked Saree', 650, 1000), { ...saree('c', 'Sold Saree', 800), stock: 0 }] })
     )
   })
 
@@ -28,6 +29,8 @@ describe('Sale offers page', () => {
     const { default: Page } = await import('@/app/admin/sales/page')
     render(<Page />)
     fireEvent.click(await screen.findByRole('button', { name: 'New offer' }))
+
+    expect(screen.queryByText('Sold Saree')).not.toBeInTheDocument()
 
     // 10% by default: the 35%-off saree is left as it is.
     expect(screen.getByText('Rs. 900')).toBeInTheDocument()
