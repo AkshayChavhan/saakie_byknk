@@ -13,6 +13,7 @@ import { CartIcon } from '@/components/cart'
 import { socialLinks } from '@/components/layout/social-links'
 import { SearchSuggest } from '@/components/layout/search-suggest'
 import { FestiveNavbar } from '@/components/layout/festive-navbar'
+import { DownloadAppButton } from '@/components/pwa/download-app-button'
 
 /** A category as GET /api/categories/nav returns it, already pruned of
  *  anything whose subtree holds no active product. */
@@ -771,6 +772,10 @@ export function Header() {
                     Blog
                   </Link>
                 )}
+              </div>
+
+              <div className="mt-4">
+                <DownloadAppButton />
               </div>
             </nav>
 

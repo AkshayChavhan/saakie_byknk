@@ -2,12 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { X, Share, Download } from 'lucide-react'
-
-// The `beforeinstallprompt` event isn't in the TS DOM lib yet.
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
-}
+import { isStandalone, promptInstall, useInstallPrompt } from '@/lib/pwa-install'
 
 const DISMISS_KEY = 'pwa-install-dismissed'
 
@@ -18,53 +13,26 @@ const DISMISS_KEY = 'pwa-install-dismissed'
 // hint. The banner hides itself when already installed (standalone) or once the
 // user dismisses it (persisted in localStorage).
 export function InstallPrompt() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
-  const [visible, setVisible] = useState(false)
+  const offer = useInstallPrompt()
+  const [allowed, setAllowed] = useState(false)
   const [iosHint, setIosHint] = useState(false)
 
   useEffect(() => {
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true
-    if (isStandalone || localStorage.getItem(DISMISS_KEY)) return
-
-    const onBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault()
-      setDeferredPrompt(e as BeforeInstallPromptEvent)
-      setVisible(true)
-    }
-    window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt)
-
-    // Hide the banner once the app is installed.
-    const onInstalled = () => setVisible(false)
-    window.addEventListener('appinstalled', onInstalled)
+    if (isStandalone() || localStorage.getItem(DISMISS_KEY)) return
+    setAllowed(true)
 
     // iOS Safari: no beforeinstallprompt — detect and show manual instructions.
     const ua = window.navigator.userAgent
     const isIos = /iphone|ipad|ipod/i.test(ua)
     const isSafari = /safari/i.test(ua) && !/crios|fxios|android/i.test(ua)
-    if (isIos && isSafari) {
-      setIosHint(true)
-      setVisible(true)
-    }
-
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt)
-      window.removeEventListener('appinstalled', onInstalled)
-    }
+    if (isIos && isSafari) setIosHint(true)
   }, [])
 
-  const dismiss = () => {
-    setVisible(false)
-    localStorage.setItem(DISMISS_KEY, '1')
-  }
+  const visible = allowed && (iosHint || offer !== null)
 
-  const install = async () => {
-    if (!deferredPrompt) return
-    await deferredPrompt.prompt()
-    await deferredPrompt.userChoice
-    setDeferredPrompt(null)
-    setVisible(false)
+  const dismiss = () => {
+    setAllowed(false)
+    localStorage.setItem(DISMISS_KEY, '1')
   }
 
   if (!visible) return null
@@ -100,7 +68,7 @@ export function InstallPrompt() {
 
       {!iosHint && (
         <button
-          onClick={install}
+          onClick={promptInstall}
           className="mt-3 w-full rounded-full bg-[#c9a227] py-2.5 text-sm font-medium text-[#161616] transition-colors hover:bg-[#e6c757] active:scale-[0.98]"
         >
           Install
